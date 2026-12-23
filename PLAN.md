@@ -464,6 +464,24 @@ What changed (b15):
 Not in b15: Litery (parked, his 4a), a listening bubble; the judge, the
 help ladder, ✏️, the daily limit and the speech rules are unchanged.
 
+## 7k · 23 Dec: a review of the whole app, and b16 (his calls 1a, 3a)
+
+- **A new day** is noticed when the app wakes and at every start, not only
+  when it is launched: left open after the third sitting it said "Do jutra!"
+  the next day too.
+- **The parent panel or another app** in the middle of a letter: she carries
+  on where she was; half a letter is not a miss.
+- **"Od samej góry!"** only for what starts at the top (not ─ ⛰ 〰 n).
+- **Offline copy**: a GitHub error page is never shown or kept when there is
+  a good copy; after 4 s without an answer the copy opens, with its own
+  scripts — never one build's page with another's.
+- **Letter sounds**: only a real recording is kept or played.
+- **A second look before a miss** (`P.verify`): wider fits and one more unit
+  of tolerance, but nearly all her ink must lie on the letter (0.84). Of 62
+  unaided tries refused since 12 Oct six more count (T, X, N, R, A, Æ), none
+  is lost. Wrong letters 7 of 992 as before, unfinished 13 of 984 (was 9),
+  scribbles 17 of 1200 (was 16; without the 0.84 it was 25).
+
 ## 8 · Next
 
 | | Slice | State |
@@ -482,7 +500,7 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
 ## 9 · Tests
 
     python3 serve.py 8791                     # in one shell
-    node test/engine.test.mjs                 # 121 checks, ~2 min
+    node test/engine.test.mjs                 # 125 checks, ~2 min
     PISZ_ONLY=b15 PISZ_URL=http://localhost:8791/ node test/e2e.test.mjs   # only the b15 checks, both engines, ~4 min
     PISZ_URL=http://localhost:8791/ node test/shot-b15.mjs <dir>           # b15 screenshots: copy model with its starts, name without the model
     node test/worker.test.mjs                 # 25 checks

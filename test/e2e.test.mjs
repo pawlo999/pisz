@@ -175,9 +175,96 @@ async function b15(b) {
   }
 }
 
+/* b16: the review of 23 Dec. PISZ_ONLY=b16 runs just these. */
+async function b16(b) {
+  console.log('\nb16: a new day, the top, the panel, another app');
+  const DOWN = [...Array(21)].map((_, i) => ({ x: 0, y: i * 5 }));
+  const one = (page, items) => page.evaluate(items => { const a = window.__pisz; a.startSession(); a.SES.items = items; a.runItem(0); }, items);
+  const isReady = page => until(page, () => { const s = window.__pisz.STEP; return s && s.ready; }, null, 20000, 'ready');
+  const C = g => ({ g, why: 't', steps: ['C'] });
+  const tomorrow = page => page.evaluate(() => { const n = Date.now.bind(Date); Date.now = () => n() + 86400000; });
+  const hide = (page, h) => page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  const today = P.dayKey(Date.now()), night = { name: 'ADA', lang: 'pl', day: today, sessionsToday: 3, maxS: 3 };
+  for (const f of [
+    (async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); ok((await page.textContent('#esub')).includes('Do jutra'), 'after three sittings: "Do jutra!"');
+      await page.evaluate(() => document.getElementById('again').click()); await sleep(100);
+      ok((await state(page)).screen === 'end', 'the same evening the moon stays');
+      await tomorrow(page); await page.evaluate(() => document.getElementById('again').click()); await sleep(300);
+      ok((await state(page)).screen === 'path', 'THE NEXT DAY, the app never closed: the moon starts a sitting', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      /* the pad made writable (watchdog) while the missed strokes still lie on it */
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('L')]); await isReady(page);
+      await draw(page, [DOWN]); await draw(page, [DOWN.map(p => ({ x: p.x + 60, y: 100 - p.y }))]);
+      const misses = () => page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'L' && !r.ok).length);
+      await until(page, () => window.__pisz.LOG.some(r => r.g === 'L' && !r.ok), null, 20000, 'a miss');
+      await page.evaluate(() => { const st = window.__pisz.STEP; window.__was = st.reset; st.ready = true; st.resume(); });
+      const was = await page.evaluate(() => window.__was); await sleep(9000);
+      ok(was && await misses() === 1, 'the old strokes of a miss are not judged a second time', was + ' ' + await misses());
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); await hide(page, true); await tomorrow(page); await hide(page, false); await sleep(200);
+      ok((await state(page)).screen === 'home', 'woken the next day it opens on her home screen', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { ...night, sessionsToday: 2 } });
+      await tomorrow(page); await one(page, [C('|')]); await isReady(page); await draw(page, [DOWN]);
+      await until(page, () => window.__pisz.current() === 'end', null, 15000, 'end');
+      ok(await page.evaluate(() => window.__pisz.S.sessionsToday) === 1 && (await page.textContent('#again')) === '▶', "yesterday's sittings do not count today");
+      await page.context().close();
+    }),
+    async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); await page.evaluate(() => document.getElementById('endbook').click()); await hide(page, true); await tomorrow(page); await hide(page, false); await sleep(200);
+      await page.evaluate(() => document.getElementById('bookback').click()); await sleep(100); await page.evaluate(() => document.getElementById('again').click()); await sleep(300);
+      ok((await state(page)).screen === 'path', 'asleep overnight in her book: back at the moon, a tap starts a sitting', (await state(page)).screen);
+      await page.context().close();
+    },
+    ...['-', '^', 'L'].map(g => async () => {
+      const { page, said } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await page.evaluate(() => { Math.random = () => 0.1; }); await one(page, [C(g), C('|')]); await isReady(page);
+      await draw(page, templateStrokes(P, g)); await sleep(1500);
+      const top = (await said()).some(x => /od samej góry/.test(x));
+      ok(top === (g === 'L'), g === 'L' ? '"od samej góry!" for L, begun at the top' : 'never "od samej góry!" for ' + g + ', which does not start there');
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('|'), C('-')]); await isReady(page); await draw(page, [DOWN]);
+      await until(page, () => Object.keys(window.__pisz.SES.done).length === 1, null, 12000, 'done');
+      await page.evaluate(() => window.__pisz.openParent()); await sleep(4500); await page.evaluate(() => document.getElementById('pback').click()); await sleep(1200);
+      ok((await state(page)).screen === 'path', 'the panel opened over a finished letter: closing it leads on', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('L'), C('-')]); await isReady(page); await draw(page, templateStrokes(P, 'L'));
+      await page.evaluate(() => window.__pisz.openParent()); await sleep(900); await page.evaluate(() => document.getElementById('pback').click()); await sleep(1500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st && r.ok).length) === 1, 'the panel opened just after she drew: her letter is judged when it closes');
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('E'), C('-')]); await isReady(page); await draw(page, [DOWN]); await sleep(800); await hide(page, true); await sleep(7500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st).length) === 0, 'half a letter and the app in the background: no miss');
+      await hide(page, false); await draw(page, templateStrokes(P, 'E').slice(1)); await sleep(1500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st && r.ok).length) === 1, 'back again she finishes it, and it counts');
+      await page.context().close();
+    }),
+  ]) await f();
+}
+
 async function suite(engine) {
   console.log(`\n=== ${engine} ===`);
   const b = await launch(engine);
+  if (process.env.PISZ_ONLY === 'b16') { await b16(b); await b.close(); return; }
   if (process.env.PISZ_ONLY === 'b15') { await b15(b); await b.close(); return; }
 
   /* ---------------------------------------------------------------- */
@@ -1465,6 +1552,7 @@ async function suite(engine) {
     await page.context().close();
   }
 
+  await b16(b);
   await b15(b);
 
   await b.close();

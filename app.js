@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 
-var BUILD = 15;
+var BUILD = 16;
 /* The sync service. The URL is public; the key the parent pastes in is the
    only credential, because there is no login for a four-year-old.        */
 var SYNC_URL = 'https://pisz-sync.pawlo999.workers.dev';
@@ -145,6 +145,13 @@ var LOG = [], M = {};
 var LOG_BUDGET = 2500000;   /* bytes; above this the oldest drawings are dropped locally (the cloud keeps them) */
 
 function today(){ return P.dayKey(Date.now()); }
+/* a new day while the app stayed open: it used to count only at start-up, so
+   yesterday's "Do jutra!" was still there in the morning                  */
+function rollDay(){
+  if(S.day === today()) return false;
+  S.day = today(); S.sessionsToday = 0; save();
+  return true;
+}
 function load(){
   try{
     var o = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -905,6 +912,7 @@ function rivals(id){
 }
 
 function startSession(){
+  rollDay();
   var items = P.session(M, { lang:S.lang, name:S.name, size:S.size, digits:S.digits });
   SES = { items:items, done:{}, samples:[], started:Date.now(), id:Date.now() };
   paintPath();
@@ -1084,8 +1092,11 @@ function itemDone(){
   }
   confetti();
   var cur = RUN;
-  whenQuiet(function(){
-    if(RUN !== cur || current() !== 'write') return;
+  whenQuiet(function go(){
+    if(RUN !== cur) return;
+    /* the parent panel is open over it: go on when it closes, or she comes
+       back to a finished letter and a pad that takes no ink               */
+    if(current() !== 'write'){ setTimeout(go, 400); return; }
     STEP = null; RUN = null;
     if(Object.keys(SES.done).length >= SES.items.length) endSession();
     else { paintPath(); show('path'); }
@@ -1227,6 +1238,7 @@ function traceStep(id, st){
     me.undos++;
     paintGuide(); paintInk(); poke();
   };
+  me.resume = function(){ if(me.ready) poke(); };
   poke();
   return me;
 }
@@ -1337,7 +1349,8 @@ function freeStep(id, st, opt){
     }
     tone([660, 880]);
     if(!wrongStart && !wrongWay && !wrongOrder){
-      say(Math.random() < 0.6 ? pick([tx().fromTop, tx().rightWay]) + ' ' + pick(tx().praise) : pick(tx().praise));
+      /* "from the very top" only where the line starts there: not ─, ⛰, 〰 */
+      say(Math.random() < 0.6 ? pick(g.strokes[0].pts[0].y <= 30 ? [tx().fromTop, tx().rightWay] : [tx().rightWay]) + ' ' + pick(tx().praise) : pick(tx().praise));
       nextStep();
       return;
     }
@@ -1429,6 +1442,8 @@ function freeStep(id, st, opt){
       });
     }, 600);
   }
+  /* back from the parent panel or another app: look at what she drew */
+  me.resume = function(){ if(me.ready && !me.reset && !me.cur && me.strokes.length){ clearTimeout(me.judgeT); me.judgeT = setTimeout(check, 650); } };
   me.clearInk = function(){ me.strokes = []; me.askedRest = false; clearTimeout(me.judgeT); clearTimeout(me.idleT); paintInk(); };
   /* ↩️: her last line goes; what is left is looked at again */
   me.undo = function(){
@@ -1684,6 +1699,7 @@ $('wback').addEventListener('click', function(){
 
 /* ============ end of a session ===================================== */
 function endSession(){
+  rollDay();
   if(!S.practice){
     S.sessionsToday++; S.sessionsAll++; save();
     LOG.push({ t:Date.now(), l:S.lang, k:'S', x:String(SES.items.length), ms:Date.now() - SES.started });
@@ -1716,7 +1732,10 @@ function endSession(){
 }
 $('again').addEventListener('click', function(){
   unlock();
-  if($('again').dataset.night){ say(tx().night, null, true); return; }
+  /* the moon was put there by an earlier day's last sitting: ask the count,
+     not the button — she may have been in her book when the day changed   */
+  rollDay();
+  if($('again').dataset.night && S.sessionsToday >= S.maxS && !S.practice){ say(tx().night, null, true); return; }
   startSession();
 });
 $('endbook').addEventListener('click', function(){ unlock(); openBook('end'); });
@@ -1801,8 +1820,15 @@ function requestWake(){
 }
 function releaseWake(){ try{ if(WAKE) WAKE.release(); }catch(e){} WAKE = null; }
 document.addEventListener('visibilitychange', function(){
-  if(document.hidden){ humStop(); hush(); IN.id = null; CAND = {}; }
-  else if(current() === 'write') requestWake();
+  if(document.hidden){
+    humStop(); hush(); endStuckLine(); CAND = {};
+    /* nothing is judged while she is away: half a letter was a miss */
+    if(STEP){ clearTimeout(STEP.idleT); clearTimeout(STEP.judgeT); }
+    return;
+  }
+  var on = current();
+  if(on === 'write'){ requestWake(); if(STEP && STEP.resume) STEP.resume(); }
+  if(rollDay() && (on === 'end' || on === 'path')) show('home');
 });
 window.addEventListener('resize', function(){ if(current() === 'write' && STEP && STEP.relayout){ lastRect = ''; setTimeout(layoutIfMoved, 60); } });
 
@@ -1873,7 +1899,7 @@ $('welcome').addEventListener('click', function(){ clearTimeout(wTimer); show('l
 Array.prototype.forEach.call(document.querySelectorAll('.flag'), function(f){
   f.addEventListener('click', function(){
     unlock();
-    S.lang = f.getAttribute('data-lang'); save();
+    S.lang = f.getAttribute('data-lang'); save(); rollDay();
     if(S.sessionsToday >= S.maxS && !S.practice){
       SES = { items:[], done:{}, samples:[], started:Date.now() };
       $('guest').textContent = '🌙'; $('etitle').textContent = nm(tx().end); $('esub').textContent = tx().night;
@@ -2046,7 +2072,7 @@ $('syncsave').addEventListener('click', function(){
 });
 $('syncnow').addEventListener('click', function(){ cloudSync(); paintSync(); });
 $('pback').addEventListener('click', function(){
-  if(panelFrom === 'write' && RUN){ show('write'); if(STEP && STEP.relayout){ lastRect = ''; STEP.relayout(); } return; }
+  if(panelFrom === 'write' && RUN){ show('write'); if(STEP && STEP.relayout){ lastRect = ''; STEP.relayout(); } if(STEP && STEP.resume) STEP.resume(); return; }
   show(panelFrom === 'parent' || panelFrom === 'stats' ? 'home' : panelFrom);
 });
 $('rename').addEventListener('click', function(){ $('nameinput').value = S.name; show('setup'); });

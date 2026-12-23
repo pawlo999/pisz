@@ -968,8 +968,8 @@ function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - (m.last
 function nameFresh(name){
   return name.split('').every(function(c){
     if(!G[c]) return true;
-    var last = null;            /* her latest try at it, a prettier once-more that failed left out */
-    LOG.forEach(function(r){ if(r && r.st === 'N' && r.g === c && !(r.ag && !r.ok) && (!last || r.t >= last.t)) last = r; });
+    var last = null;            /* her latest try at it; a prettier once-more, missed or helped, left out */
+    LOG.forEach(function(r){ if(r && r.st === 'N' && r.g === c && !(r.ag && (!r.ok || r.h)) && (!last || r.t >= last.t)) last = r; });
     return !!last && !!last.ok && !last.h && Date.now() - last.t < RUSTY;
   });
 }

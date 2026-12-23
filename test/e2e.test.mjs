@@ -326,6 +326,9 @@ async function recallPath(b) {
     r = await path(know('L'), [M('L'), { ...N, g: 'ŁUCJA' }], 'ŁUCJA'); ok(r.endsWith('_ _ _ _ _'), 'nor does the Ł of a name show the L', r);
     r = await path(know('T').concat([{ ...at('T', 'C', 0, 1), h: 1 }]), [M('T')]); ok(r === 'letter', 'T missed after 👀: shown first again', r);
     r = await path(nameDays('NADIA', 3).concat([at('D', 'N', 0, .5), { ...at('D', 'N', 1, .4), h: 1 }]), [N]); ok(r.endsWith('NADIA'), 'a letter of her name missed yesterday, then done over the dots: the name is shown', r);
+    const again = g => [{ ...at(g, 'C', 0, .5), ag: 1 }, { ...at(g, 'C', 1, .4), h: 1, ag: 1 }];
+    r = await path(know('T').concat(again('T')), [M('T')]); ok(r === '🎂', 'T once more for prettiness, missed and helped: still hers by heart', r);
+    r = await path(nameDays('NADIA', 3).concat(again('D').map(x => ({ ...x, st: 'N' }))), [N]); ok(r.endsWith('_ _ _ _ _'), 'nor does her name once more bring the whole name back', r);
     r = await path(know('T').concat([at('T', 'M', 0, 1)]), [M('T')]); ok(r === 'letter', 'T missed from memory yesterday: shown first again', r);
     const old = nameDays('NADIA', 2).map(x => ({ ...x, t: x.t - 35 * DAY }));
     r = await path(old.concat([at('N', 'N', 1, 0)]), [N]); ok(r.endsWith('NADIA'), 'one letter of her name after a month does not hide the rest', r);

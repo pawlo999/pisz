@@ -822,7 +822,7 @@ function twins(a, b){
   return P.SAME.some(function(g){ return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
 }
 P.verify = function(strokes, id, strictness, candidates){
-  var r = P.judge(strokes, id, strictness), second = false;
+  var r = P.judge(strokes, id, strictness), second = false, first = r;
   /* a second look before it is a miss (23 Dec): her T with a long bar and her
      wide X were refused only because no fit was wide enough for them. It can
      only add letters, never refuse one the first look took                 */
@@ -858,7 +858,11 @@ P.verify = function(strokes, id, strictness, candidates){
     var o = P.judge(input, x.c, strictness, true, second);
     if(o.ok && o.score >= r.score + (second ? 4 : P.MARGIN) && (!rival || o.score > rival.score)) rival = { id:x.c, score:o.score };
   });
-  if(rival){ r.ok = false; r.errors.push('other'); r.other = rival.id; }
+  if(rival){
+    r.ok = false; r.errors.push('other'); r.other = rival.id;
+    /* a wide R with a short leg is a P only because it is not finished: asked for the rest */
+    if(second && first.errors.indexOf('unfinished') >= 0){ r.errors.push('unfinished'); r.gap = first.gap; }
+  }
   return r;
 };
 
@@ -953,9 +957,10 @@ P.rebuild = function(log){
          m.free.push({ t:r.t, ok:r.ok ? 1 : 0 });
          if(m.free.length > 3) m.free.shift();
        }
+       if(!r.ok && r.st === 'M') m.lastMem = 0;
        if(r.ok){
          m.fails = 0;
-         if(r.st === 'M' && !primed){ m.memDays[dayKey(r.t)] = 1; }
+         if(r.st === 'M' && !primed){ m.memDays[dayKey(r.t)] = 1; if(!r.h) m.lastMem = r.t; }
          m.lv = Math.max(m.lv, gain);
          if(Object.keys(m.memDays).length >= 2) m.lv = 5;
        } else if((r.st === 'C' || r.st === 'M') && !/mirror/.test(r.e || '')){

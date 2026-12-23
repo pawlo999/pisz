@@ -403,6 +403,8 @@ section('b16: a second look before a miss');
   for (const [drawn, asked, k] of [['H', 'A', 1.7], ['H', 'R', 1.7], ['K', 'Y', 1.9], ['Ł', 'L', 1.9]]) {
     r = P.verify(wideOf(drawn, k), asked, 'gentle', rivals); ok(!r.ok, `a wide ${drawn} is no ${asked}`, r.score + ' ' + r.errors.join());
   }
+  { const R0 = wideOf('R', 1.85), leg = R0[R0.length - 1]; R0[R0.length - 1] = leg.slice(0, Math.ceil(leg.length * 0.8));
+    r = P.verify(R0, 'R', 'gentle', rivals); ok(r.ok || r.errors.includes('unfinished'), 'a wide R with a short leg: asked for the rest, not only called a P', r.errors.join()); }
   const V = [line(0, 0, 38, 100), line(76, 0, 38, 100)];
   r = P.verify(V, 'Y', 'gentle', rivals); ok(!r.ok, 'a V for a Y is still not finished', r.errors.join());
   r = P.verify([line(0, 0, 0, 100)], 'L', 'gentle', rivals); ok(!r.ok, 'one line is still no L', r.errors.join());

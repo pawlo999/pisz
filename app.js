@@ -923,18 +923,25 @@ function paintPath(){
   $('ptitle').textContent = tx().path;
   var host = $('bubbles'); host.textContent = '';
   var nextI = SES.items.findIndex(function(it, i){ return !SES.done[i]; });
+  /* From memory, once she knows the letter: the bubble shows its picture
+     (🐱), not the letter. Not at once (Fritz 2007, Kaldi 2025: small
+     children gain from recall that works, short gaps before long): until it
+     was right from memory, after a miss, and after three weeks, the letter
+     is shown first. Her drawing takes the picture's place once it is done */
+  var hid = {}, used = {};
+  SES.items.forEach(function(it, i){
+    if(SES.done[i] || it.name || it.steps[0] !== 'M' || G[it.g].kind !== 'letter' || !knows(it.g)) return;
+    var p = wordOf(it.g)[1];
+    if(p && !used[p]){ used[p] = 1; hid[it.g] = p; }      /* Y and Ć are both 🦋: one of them */
+  });
   SES.items.forEach(function(it, i){
     var b = el('button', 'bub' + (SES.done[i] ? ' done' : i === nextI ? ' next' : ' later'));
     var c = el('canvas'); b.appendChild(c); host.appendChild(b);
-    /* to be written from memory: the bubble shows its picture (🐱), not the
-       letter. Not at once (Fritz 2007, Kaldi 2025: small children gain from
-       recall that works, short gaps before long): a letter not yet right
-       from memory, or not written for three weeks, is still shown first.
-       Her drawing takes the picture's place once it is done              */
-    var recall = knows(it.g) && !SES.done[i] && it.steps[0] === 'M' && !it.name && G[it.g].kind === 'letter' && wordOf(it.g)[1];
+    /* an Ą would show the A that is hidden beside it: its picture too */
+    var recall = !SES.done[i] && !it.name && (hid[it.g] || (hid[G[it.g].base] && wordOf(it.g)[1]));
     if(recall){ c.style.display = 'none'; b.appendChild(el('span', 'pic', recall)); }
-    /* her name without the model likewise: a line for each letter         */
-    var blank = it.name && nameFresh(it.g) && !SES.done[i] && P.nameAlone(LOG, it.g);
+    /* her name likewise, or while one of its letters is hidden: a line for each */
+    var blank = it.name && !SES.done[i] && ((nameFresh(it.g) && P.nameAlone(LOG, it.g)) || it.g.split('').some(function(c){ return hid[c]; }));
     b.addEventListener('click', function(){
       unlock();
       if(SES.done[i]){ runAgain(i); return; }
@@ -949,9 +956,11 @@ function paintPath(){
   });
 }
 var RUSTY = 21 * 86400000;
-function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - m.last < RUSTY; }
+function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - (m.lastMem || 0) < RUSTY; }
 function nameFresh(name){
-  return LOG.some(function(r){ return r && r.st === 'N' && r.ok && name.indexOf(r.g) >= 0 && Date.now() - r.t < RUSTY; });
+  return name.split('').every(function(c){
+    return !G[c] || LOG.some(function(r){ return r && r.st === 'N' && r.ok && r.g === c && Date.now() - r.t < RUSTY; });
+  });
 }
 function drawNameThumb(c, name, parts, blank){
   var dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
@@ -1316,15 +1325,16 @@ function freeStep(id, st, opt){
     /* wait a moment: E is four strokes, and she is between two of them */
     me.judgeT = setTimeout(check, 650);
   };
-  /* back: the panel closed, or the app came back. A letter with lines still
-     to come waits for her, however long — no clock, no miss             */
+  /* back: the panel closed, or the app came back. Right as it lies, it
+     counts; anything else waits for her next line, however long — half an
+     S cannot be told from a wrong one, so no clock and no miss           */
   function check(back){
     if(STEP !== me || !me.strokes.length) return;
     var r = P.verify(me.strokes, id, S.strict, rivals(id));
     me.last = r;
     if(r.ok){ success(r); return; }
+    if(back === true){ say(tx().turn); return; }
     var expect = g.strokes.length;
-    if(back === true && (me.strokes.length < expect || r.errors.indexOf('unfinished') >= 0)) return;
     /* too small to see: asked for a bigger one before anything else is said */
     if(askBigger(r)) return;
     /* clearly more than a letter's worth of ink: start again */
@@ -2156,7 +2166,7 @@ if(/[?&]dev=probe\b/.test(location.search)){
   window.__pisz = { S:S, get LOG(){ return LOG; }, get M(){ return M; }, get STEP(){ return STEP; },
                     get RUN(){ return RUN; }, get SES(){ return SES; }, L:L, P:P, current:current,
                     toClient:function(x, y){ return { x:L.left + X(x), y:L.top + Y(y) }; },
-                    startSession:startSession, runItem:runItem, layout:layout, IN:IN, save:save,
+                    startSession:startSession, paintPath:paintPath, runItem:runItem, layout:layout, IN:IN, save:save,
                     letterPhrase:letterPhrase, plainPhrase:plainPhrase, prompt:prompt, say:say, hush:hush,
                     voiceBusy:voiceBusy, whenQuiet:whenQuiet, sounds:sounds, openParent:openParent,
                     openBook:openBook, get DEMO_ON(){ return DEMO_ON; } };

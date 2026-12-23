@@ -470,7 +470,7 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
   when it is launched: left open after the third sitting it said "Do jutra!"
   the next day too.
 - **The parent panel or another app** in the middle of a letter: she carries
-  on where she was; half a letter is not a miss.
+  on where she was; half a letter is not a miss: it waits for her next line.
 - **"Od samej góry!"** only for what starts at the top (not ─ ⛰ 〰 n).
 - **Offline copy**: a GitHub error page is never shown or kept when there is
   a good copy; after 4 s without an answer the copy opens, with its own
@@ -484,9 +484,10 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
   Then the other letters are squeezed to fit too, and one that fits 4 points
   better wins: a wide H asked as an A is an H.
 - **From memory, the path shows its picture, not the letter** (his call 2a) —
-  gradually: only once she has written it right from memory (level 4), and
-  not after three weeks without it; her name shows a line per letter the same
-  way. No study tests this case. Nearest: Berninger 1997 (look, cover, write
+  gradually: only once she has written it right from memory (level 4); after
+  a miss, or three weeks without a right one, the letter is shown first again.
+  Her name shows a line per letter the same way, and while one of its letters
+  is hidden; an accented letter beside its hidden base shows its picture. No study tests this case. Nearest: Berninger 1997 (look, cover, write
   beat copying — first graders), Fritz 2007 (short gaps, then longer, 2½–5),
   Kliegl 2018 (a cue and immediate feedback, 4–6), Káldi 2025 (recall helps
   once it mostly succeeds, 5–6). The book's ✏️ still shows the letter.
@@ -509,7 +510,7 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
 ## 9 · Tests
 
     python3 serve.py 8791                     # in one shell
-    node test/engine.test.mjs                 # 129 checks, ~2 min
+    node test/engine.test.mjs                 # 130 checks, ~2 min
     PISZ_ONLY=b15 PISZ_URL=http://localhost:8791/ node test/e2e.test.mjs   # only the b15 checks, both engines, ~4 min
     PISZ_URL=http://localhost:8791/ node test/shot-b15.mjs <dir>           # b15 screenshots: copy model with its starts, name without the model
     node test/worker.test.mjs                 # 25 checks

@@ -204,6 +204,15 @@ async function b16(b) {
       await page.context().close();
     }),
     (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('C')]); await isReady(page);
+      const c = templateStrokes(P, 'C')[0]; await draw(page, [c.slice(0, c.length >> 1)]);
+      await hide(page, true); await sleep(300); await hide(page, false); await sleep(9000);
+      const n = await page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'C').length);
+      ok(n === 0 && (await state(page)).ready, 'back to half of a C, its only line: no miss either', String(n));
+      await page.context().close();
+    }),
+    (async () => {
       /* the pad made writable (watchdog) while the missed strokes still lie on it */
       const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
       await enter(page); await one(page, [C('L')]); await isReady(page);
@@ -297,6 +306,24 @@ async function recallPath(b) {
     const r = await o.page.evaluate(() => [document.querySelectorAll('.bub .pic').length, window.__drawn.filter(t => /_|NAD/.test(t)).pop()]);
     ok(r[0] === 0 && (days < 21 || r[1] === 'NADIA'), 'T ' + what + ': the letter is shown first', JSON.stringify(r));
     await o.page.context().close();
+  }
+  {
+    const at = (g, st, ok, d) => ({ t: Date.now() - d * DAY, l: 'pl', g, st, ok });
+    const path = async (log, items) => {
+      const o = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log });
+      const r = await o.page.evaluate(async items => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); };
+        const a = window.__pisz; a.startSession(); a.SES.items.splice(0, 99, ...items); window.__drawn = []; a.paintPath(); await new Promise(r => setTimeout(r, 1200));
+        return [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' ') + ' ' + (window.__drawn.filter(t => /_|NAD/.test(t)).pop() || ''); }, items);
+      await o.page.context().close(); return r.trim();
+    };
+    const M = g => ({ g, why: 't', steps: ['M'] }), N = { g: 'NADIA', why: 'name', steps: ['N'], name: true };
+    const know = (...gs) => seedLog([...SHAPES2, ...gs.map(g => [g, 4])], 4);
+    let r = await path(know('N', 'A', 'D').concat(nameDays('NADIA', 1)), [M('A'), { g: 'Ą', why: 't', steps: ['T'] }, N]);
+    ok(!/letter/.test(r.split(' ').slice(0, 2).join(' ')) && r.endsWith('_ _ _ _ _'), 'A hidden: neither Ą nor her name beside it shows an A', r);
+    r = await path(know('Y', 'C', 'Ć'), [M('Y'), M('Ć')]); ok(r === '🦋 letter', 'Y and Ć are both 🦋: never two bubbles alike', r);
+    r = await path(know('T').concat([at('T', 'M', 0, 1)]), [M('T')]); ok(r === 'letter', 'T missed from memory yesterday: shown first again', r);
+    const old = nameDays('NADIA', 2).map(x => ({ ...x, t: x.t - 35 * DAY }));
+    r = await path(old.concat([at('N', 'N', 1, 0)]), [N]); ok(r.endsWith('NADIA'), 'one letter of her name after a month does not hide the rest', r);
   }
   await page.evaluate(() => window.__pisz.runItem(0)); await until(page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
   await draw(page, templateStrokes(P, 'T')); await until(page, () => window.__pisz.current() === 'path', null, 20000, 'path');

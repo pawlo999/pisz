@@ -399,6 +399,10 @@ section('b16: a second look before a miss');
   let r = P.verify(wideT, 'T', 'gentle', rivals); ok(r.ok, 'a T with a very long bar is a T', r.errors.join());
   const wideX = [line(0, 0, 160, 60), line(160, 0, 0, 60)];
   r = P.verify(wideX, 'x', 'gentle', rivals); ok(r.ok, 'a very wide X is an X', r.errors.join());
+  const wideOf = (id, k) => P.G[id].strokes.map(s => s.pts.map(p => ({ x: p.x * k, y: p.y })));
+  for (const [drawn, asked, k] of [['H', 'A', 1.7], ['H', 'R', 1.7], ['K', 'Y', 1.9], ['Ł', 'L', 1.9]]) {
+    r = P.verify(wideOf(drawn, k), asked, 'gentle', rivals); ok(!r.ok, `a wide ${drawn} is no ${asked}`, r.score + ' ' + r.errors.join());
+  }
   const V = [line(0, 0, 38, 100), line(76, 0, 38, 100)];
   r = P.verify(V, 'Y', 'gentle', rivals); ok(!r.ok, 'a V for a Y is still not finished', r.errors.join());
   r = P.verify([line(0, 0, 0, 100)], 'L', 'gentle', rivals); ok(!r.ok, 'one line is still no L', r.errors.join());

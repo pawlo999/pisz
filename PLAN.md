@@ -481,6 +481,8 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
   unaided tries refused since 12 Oct six more count (T, X, N, R, A, Æ), none
   is lost. Wrong letters 7 of 992 as before, unfinished 13 of 984 (was 9),
   scribbles 17 of 1200 (was 16; without the 0.84 it was 25).
+  Then the other letters are squeezed to fit too, and one that fits 4 points
+  better wins: a wide H asked as an A is an H.
 - **From memory, the path shows its picture, not the letter** (his call 2a) —
   gradually: only once she has written it right from memory (level 4), and
   not after three weeks without it; her name shows a line per letter the same
@@ -507,7 +509,7 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
 ## 9 · Tests
 
     python3 serve.py 8791                     # in one shell
-    node test/engine.test.mjs                 # 125 checks, ~2 min
+    node test/engine.test.mjs                 # 129 checks, ~2 min
     PISZ_ONLY=b15 PISZ_URL=http://localhost:8791/ node test/e2e.test.mjs   # only the b15 checks, both engines, ~4 min
     PISZ_URL=http://localhost:8791/ node test/shot-b15.mjs <dir>           # b15 screenshots: copy model with its starts, name without the model
     node test/worker.test.mjs                 # 25 checks

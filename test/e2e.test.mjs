@@ -196,6 +196,14 @@ async function b16(b) {
       await page.context().close();
     }),
     (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('E')]); await isReady(page); await draw(page, [DOWN]);
+      await hide(page, true); await sleep(300); await hide(page, false); await sleep(9000);
+      const n = await page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'E').length);
+      ok(n === 0 && (await state(page)).ready, 'back to one line of an E: it waits for her, no miss', String(n));
+      await page.context().close();
+    }),
+    (async () => {
       /* the pad made writable (watchdog) while the missed strokes still lie on it */
       const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
       await enter(page); await one(page, [C('L')]); await isReady(page);

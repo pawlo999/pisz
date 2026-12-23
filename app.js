@@ -1316,12 +1316,15 @@ function freeStep(id, st, opt){
     /* wait a moment: E is four strokes, and she is between two of them */
     me.judgeT = setTimeout(check, 650);
   };
-  function check(){
+  /* back: the panel closed, or the app came back. A letter with lines still
+     to come waits for her, however long — no clock, no miss             */
+  function check(back){
     if(STEP !== me || !me.strokes.length) return;
     var r = P.verify(me.strokes, id, S.strict, rivals(id));
     me.last = r;
     if(r.ok){ success(r); return; }
     var expect = g.strokes.length;
+    if(back === true && (me.strokes.length < expect || r.errors.indexOf('unfinished') >= 0)) return;
     /* too small to see: asked for a bigger one before anything else is said */
     if(askBigger(r)) return;
     /* clearly more than a letter's worth of ink: start again */
@@ -1459,7 +1462,7 @@ function freeStep(id, st, opt){
     }, 600);
   }
   /* back from the parent panel or another app: look at what she drew */
-  me.resume = function(){ if(me.ready && !me.reset && !me.cur && me.strokes.length){ clearTimeout(me.judgeT); me.judgeT = setTimeout(check, 650); } };
+  me.resume = function(){ if(me.ready && !me.reset && !me.cur && me.strokes.length){ clearTimeout(me.judgeT); me.judgeT = setTimeout(function(){ check(true); }, 650); } };
   me.clearInk = function(){ me.strokes = []; me.askedRest = false; clearTimeout(me.judgeT); clearTimeout(me.idleT); paintInk(); };
   /* ↩️: her last line goes; what is left is looked at again */
   me.undo = function(){

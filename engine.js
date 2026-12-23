@@ -822,11 +822,11 @@ function twins(a, b){
   return P.SAME.some(function(g){ return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
 }
 P.verify = function(strokes, id, strictness, candidates){
-  var r = P.judge(strokes, id, strictness);
+  var r = P.judge(strokes, id, strictness), second = false;
   /* a second look before it is a miss (23 Dec): her T with a long bar and her
      wide X were refused only because no fit was wide enough for them. It can
      only add letters, never refuse one the first look took                 */
-  if(!r.ok && (r.errors.indexOf('shape') >= 0 || r.errors.indexOf('unfinished') >= 0)){ var again = P.judge(strokes, id, strictness, false, true); if(again.ok) r = again; }
+  if(!r.ok && (r.errors.indexOf('shape') >= 0 || r.errors.indexOf('unfinished') >= 0)){ var again = P.judge(strokes, id, strictness, false, true); if(again.ok){ r = again; second = true; } }
   /* not finished: still asked whether it is another, finished letter —
      a P for an R, a C for a G — for the parent; she is asked to finish */
   if(!r.ok && r.errors.indexOf('unfinished') < 0) return r;
@@ -844,14 +844,19 @@ P.verify = function(strokes, id, strictness, candidates){
       var g = G[c], U = userFor(c), ub = bbox([].concat.apply([], U));
       var base = g.box.h >= 25 && ub.h >= 4 ? g.box.h / ub.h : g.box.w >= 25 && ub.w >= 4 ? g.box.w / ub.w : 1;
       var V = transform(U, ub, g.box, g.box.w < 12 ? base : base, base, 0, 0);
-      return { c:c, q:coverScore(prep(g, false, cfg.tol), V, cfg.tol).score };
+      var q = coverScore(prep(g, false, cfg.tol), V, cfg.tol).score;
+      /* taken only by the second look, her ink squeezed to fit: the others
+         are squeezed as much — a wide H asked as an A is an H            */
+      if(second && g.box.w >= 12 && ub.w >= 4) q = Math.max(q, coverScore(prep(g, false, cfg.tol), transform(U, ub, g.box, g.box.w / ub.w, base, 0, 0), cfg.tol).score);
+      return { c:c, q:q };
     })
     .sort(function(a, b){ return b.q - a.q; })
     .slice(0, P.RIVALS);
+  /* a letter taken only by the second look gives way to a better one sooner */
   ranked.forEach(function(x){
     var input = []; input.U = userFor(x.c);
-    var o = P.judge(input, x.c, strictness, true);
-    if(o.ok && o.score >= r.score + P.MARGIN && (!rival || o.score > rival.score)) rival = { id:x.c, score:o.score };
+    var o = P.judge(input, x.c, strictness, true, second);
+    if(o.ok && o.score >= r.score + (second ? 4 : P.MARGIN) && (!rival || o.score > rival.score)) rival = { id:x.c, score:o.score };
   });
   if(rival){ r.ok = false; r.errors.push('other'); r.other = rival.id; }
   return r;

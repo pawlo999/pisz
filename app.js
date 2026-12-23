@@ -926,6 +926,15 @@ function paintPath(){
   SES.items.forEach(function(it, i){
     var b = el('button', 'bub' + (SES.done[i] ? ' done' : i === nextI ? ' next' : ' later'));
     var c = el('canvas'); b.appendChild(c); host.appendChild(b);
+    /* to be written from memory: the bubble shows its picture (🐱), not the
+       letter. Not at once (Fritz 2007, Kaldi 2025: small children gain from
+       recall that works, short gaps before long): a letter not yet right
+       from memory, or not written for three weeks, is still shown first.
+       Her drawing takes the picture's place once it is done              */
+    var recall = knows(it.g) && !SES.done[i] && it.steps[0] === 'M' && !it.name && G[it.g].kind === 'letter' && wordOf(it.g)[1];
+    if(recall){ c.style.display = 'none'; b.appendChild(el('span', 'pic', recall)); }
+    /* her name without the model likewise: a line for each letter         */
+    var blank = it.name && nameFresh(it.g) && !SES.done[i] && P.nameAlone(LOG, it.g);
     b.addEventListener('click', function(){
       unlock();
       if(SES.done[i]){ runAgain(i); return; }
@@ -933,18 +942,25 @@ function paintPath(){
     });
     requestAnimationFrame(function(){
       var smp = SES.done[i] && SES.done[i].s;
-      if(it.name) drawNameThumb(c, it.g, SES.done[i] && SES.done[i].parts);
+      if(recall) return;
+      if(it.name) drawNameThumb(c, it.g, SES.done[i] && SES.done[i].parts, blank);
       else thumb(c, it.g, smp || null, { color: smp ? INK : 'rgba(80,60,120,.6)' });
     });
   });
 }
-function drawNameThumb(c, name, parts){
+var RUSTY = 21 * 86400000;
+function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - m.last < RUSTY; }
+function nameFresh(name){
+  return LOG.some(function(r){ return r && r.st === 'N' && r.ok && name.indexOf(r.g) >= 0 && Date.now() - r.t < RUSTY; });
+}
+function drawNameThumb(c, name, parts, blank){
   var dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
   c.width = r.width * dpr; c.height = r.height * dpr;
   var x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.fillStyle = parts ? INK : 'rgba(80,60,120,.6)';
   /* the whole name, as large as fits (10 Oct: five letters were cut off) */
   var text = name.length > 8 ? name.slice(0, 8) + '…' : name, px = Math.round(r.height * 0.34);
+  if(blank) text = text.replace(/[^…]/g, '_ ').trim();     /* a line for each letter, no letters */
   x.font = '800 ' + px + 'px ui-rounded,system-ui,sans-serif';
   var w = x.measureText(text).width;
   if(w > r.width * 0.9){ px = Math.floor(px * r.width * 0.9 / w); x.font = '800 ' + px + 'px ui-rounded,system-ui,sans-serif'; }

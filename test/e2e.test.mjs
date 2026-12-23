@@ -261,9 +261,45 @@ async function b16(b) {
   ]) await f();
 }
 
+async function recallPath(b) {
+  console.log('\na letter from memory is not shown on the path');
+  const log = seedLog([...SHAPES2, ['/', 2], ['\\', 2], ['A', 3], ['D', 3], ['T', 4], ['K', 1]], 4).concat(nameDays('NADIA', 2));
+  const { page } = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log });
+  await page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); }; });
+  await page.evaluate(() => { const a = window.__pisz; a.startSession(); a.SES.items = [{ g: 'T', why: 't', steps: ['M'] }, { g: 'K', why: 't', steps: ['T', 'C'] }, { g: 'NADIA', why: 'name', steps: ['N'], name: true }]; a.runItem(0); });
+  await until(page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+  await page.evaluate(() => document.getElementById('wback').click());
+  await until(page, () => { const c = document.querySelectorAll('.bub canvas')[2]; return c && c.width !== 300 && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); }, null, 8000, 'bubbles drawn');
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' '));
+  ok(await look() === '🎂 letter letter', 'T from memory: its bubble is 🎂; K over the dots: the letter', await look());
+  const inked = await page.evaluate(() => [...document.querySelectorAll('.bub canvas')].map(c => { if (c.style.display === 'none' || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; }));
+  ok(inked[0] === 0 && inked[1] > 50 && inked[2] > 50, 'the others are drawn', JSON.stringify(inked));
+  const names = await page.evaluate(() => window.__drawn.filter(t => /_|NAD/.test(t)));
+  ok(names.length && names[names.length - 1] === '_ _ _ _ _', 'a five-letter name she writes alone: five lines, no letters', JSON.stringify(names));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  /* first tries, and after a month away: shown */
+  for (const [what, lv, days] of [['never right from memory yet', 3, 4], ['not written for 30 days', 4, 30]]) {
+    const o = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log: seedLog([...SHAPES2, ['T', lv]], days).concat(nameDays('NADIA', 2).map(r => ({ ...r, t: r.t - days * DAY }))) });
+    await o.page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); };
+      const a = window.__pisz; a.startSession(); a.SES.items = [{ g: 'T', why: 't', steps: ['M'] }, { g: 'NADIA', why: 'name', steps: ['N'], name: true }]; a.runItem(0); });
+    await until(o.page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+    await o.page.evaluate(() => { window.__drawn = []; });
+    await o.page.evaluate(() => document.getElementById('wback').click());
+    await until(o.page, () => window.__drawn.some(t => /_|NAD/.test(t)), null, 8000, 'name drawn');
+    const r = await o.page.evaluate(() => [document.querySelectorAll('.bub .pic').length, window.__drawn.filter(t => /_|NAD/.test(t)).pop()]);
+    ok(r[0] === 0 && (days < 21 || r[1] === 'NADIA'), 'T ' + what + ': the letter is shown first', JSON.stringify(r));
+    await o.page.context().close();
+  }
+  await page.evaluate(() => window.__pisz.runItem(0)); await until(page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+  await draw(page, templateStrokes(P, 'T')); await until(page, () => window.__pisz.current() === 'path', null, 20000, 'path');
+  ok(await look() === 'letter letter letter', 'written: her own T takes its place', await look());
+  await page.context().close();
+}
+
 async function suite(engine) {
   console.log(`\n=== ${engine} ===`);
   const b = await launch(engine);
+  if (process.env.PISZ_ONLY === 'recall') { await recallPath(b); await b.close(); return; }
   if (process.env.PISZ_ONLY === 'b16') { await b16(b); await b.close(); return; }
   if (process.env.PISZ_ONLY === 'b15') { await b15(b); await b.close(); return; }
 
@@ -1553,6 +1589,7 @@ async function suite(engine) {
   }
 
   await b16(b);
+  await recallPath(b);
   await b15(b);
 
   await b.close();

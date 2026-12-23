@@ -481,6 +481,13 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
   unaided tries refused since 12 Oct six more count (T, X, N, R, A, Æ), none
   is lost. Wrong letters 7 of 992 as before, unfinished 13 of 984 (was 9),
   scribbles 17 of 1200 (was 16; without the 0.84 it was 25).
+- **From memory, the path shows its picture, not the letter** (his call 2a) —
+  gradually: only once she has written it right from memory (level 4), and
+  not after three weeks without it; her name shows a line per letter the same
+  way. No study tests this case. Nearest: Berninger 1997 (look, cover, write
+  beat copying — first graders), Fritz 2007 (short gaps, then longer, 2½–5),
+  Kliegl 2018 (a cue and immediate feedback, 4–6), Káldi 2025 (recall helps
+  once it mostly succeeds, 5–6). The book's ✏️ still shows the letter.
 
 ## 8 · Next
 

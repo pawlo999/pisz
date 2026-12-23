@@ -50,20 +50,26 @@ function count(lang){
   return { own:own, borrowed:lent };
 }
 
+/* a page kept in a sound's place (Litery's offline copy did that until b52)
+   is fetched again, not played                                           */
+function isWav(ab){ var b = new Uint8Array(ab, 0, Math.min(4, ab.byteLength)); return b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70; }
 /* bytes: memory, then this device's cache, then the network (cached on the way) */
 function bytes(lang, c){
   var url = urlOf(lang, c);
   function net(){
     return fetch(url).then(function(r){
       if(!r.ok) throw new Error('no clip');
-      var copy = r.clone();
-      try{ if(root.caches) caches.open(CACHE).then(function(cc){ return cc.put(url, copy); }).catch(function(){}); }catch(e){}
       return r.arrayBuffer();
+    }).then(function(ab){
+      if(!isWav(ab)) throw new Error('not a sound');
+      var copy = new Response(ab.slice(0), { headers:{ 'content-type':'audio/wav' } });
+      try{ if(root.caches) caches.open(CACHE).then(function(cc){ return cc.put(url, copy); }).catch(function(){}); }catch(e){}
+      return ab;
     });
   }
   if(!root.caches) return net();
   return caches.open(CACHE).then(function(cc){ return cc.match(url); })
-    .then(function(hit){ return hit ? hit.arrayBuffer() : net(); })
+    .then(function(hit){ return hit ? hit.arrayBuffer().then(function(ab){ return isWav(ab) ? ab : net(); }) : net(); })
     .catch(net);
 }
 

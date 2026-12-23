@@ -464,6 +464,34 @@ What changed (b15):
 Not in b15: Litery (parked, his 4a), a listening bubble; the judge, the
 help ladder, ✏️, the daily limit and the speech rules are unchanged.
 
+## 7k · 23 Dec: a review of the whole app, and b16 (his calls 1a, 3a)
+
+- **A new day** is noticed when the app wakes and at every start, not only
+  when it is launched: left open after the third sitting it said "Do jutra!"
+  the next day too.
+- **The parent panel or another app** in the middle of a letter: she carries
+  on where she was; half a letter is not a miss: it waits for her next line.
+- **"Od samej góry!"** only for what starts at the top (not ─ ⛰ 〰 n).
+- **Offline copy**: a GitHub error page is never shown or kept when there is
+  a good copy; after 4 s without an answer the copy opens, with its own
+  scripts — never one build's page with another's.
+- **Letter sounds**: only a real recording is kept or played.
+- **A second look before a miss** (`P.verify`): wider fits and one more unit
+  of tolerance, but nearly all her ink must lie on the letter (0.84). Of 62
+  unaided tries refused since 12 Oct six more count (T, X, N, R, A, Æ), none
+  is lost. Wrong letters 7 of 992 as before, unfinished 13 of 984 (was 9),
+  scribbles 17 of 1200 (was 16; without the 0.84 it was 25).
+  Then the other letters are squeezed to fit too, and one that fits 4 points
+  better wins: a wide H asked as an A is an H.
+- **From memory, the path shows its picture, not the letter** (his call 2a) —
+  gradually: only once she has written it right from memory (level 4); after
+  a miss, or three weeks without a right one, the letter is shown first again.
+  Her name shows a line per letter the same way, and while one of its letters
+  is hidden; an accented letter beside its hidden base shows its picture. No study tests this case. Nearest: Berninger 1997 (look, cover, write
+  beat copying — first graders), Fritz 2007 (short gaps, then longer, 2½–5),
+  Kliegl 2018 (a cue and immediate feedback, 4–6), Káldi 2025 (recall helps
+  once it mostly succeeds, 5–6). The book's ✏️ still shows the letter.
+
 ## 8 · Next
 
 | | Slice | State |
@@ -482,12 +510,12 @@ help ladder, ✏️, the daily limit and the speech rules are unchanged.
 ## 9 · Tests
 
     python3 serve.py 8791                     # in one shell
-    node test/engine.test.mjs                 # 121 checks, ~2 min
+    node test/engine.test.mjs                 # 130 checks, ~2 min
     PISZ_ONLY=b15 PISZ_URL=http://localhost:8791/ node test/e2e.test.mjs   # only the b15 checks, both engines, ~4 min
     PISZ_URL=http://localhost:8791/ node test/shot-b15.mjs <dir>           # b15 screenshots: copy model with its starts, name without the model
     node test/worker.test.mjs                 # 25 checks
     node test/tools.test.mjs                  # tools/her-log.py: guard, arguments, what --marks prints; 14 checks (13 without litery beside it), no network
-    bash test/e2e-both.sh                     # WebKit and Chromium at once, 498 checks (247 + 251), ~15 min
+    bash test/e2e-both.sh                     # WebKit and Chromium at once, 564 checks (280 + 284), ~15 min
     PISZ_URL=http://localhost:8791/ node test/e2e.test.mjs   # the same one engine after the other, ~25 min
     PISZ_URL=http://localhost:8791/ node test/sounds.test.mjs  # recording + playback, Chromium, 49 checks
 

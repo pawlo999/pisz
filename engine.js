@@ -542,7 +542,8 @@ function transform(U, ub, ref, sx, sy, dx, dy){
 /* best fit of her strokes U onto the template. tries fitting her ink to
    the whole glyph and to the glyph without its marks, so a missing accent
    is reported as a missing accent rather than as a squashed letter.     */
-function fit(U, g, pr, tol){
+var FIT_WIDE = [0.46, 0.56].concat(FIT_FX);
+function fit(U, g, pr, tol, wide){
   var flat = [].concat.apply([], U), ub = bbox(flat);
   var refs = [g.box];
   if(g.mark.length) refs.push(g.body);
@@ -560,7 +561,7 @@ function fit(U, g, pr, tol){
     /* a narrow template (I, |) says nothing about width: keep her aspect */
     var narrow = ref.w < 12;
     FIT_FY.forEach(function(fy){
-      (narrow ? [1] : FIT_FX).forEach(function(fx){
+      (narrow ? [1] : wide ? FIT_WIDE : FIT_FX).forEach(function(fx){
         var sy = base * fy;
         tryIt(ref, narrow ? sy : sy * fx, sy, 0, 0);
       });
@@ -729,8 +730,9 @@ function prepUser(strokes, g){
 
 /* strokes: [[{x,y}...]...] in letter units. returns the verdict.
    fast: shape only — no mirror test, no formation (used for rivals).    */
-P.judge = function(strokes, id, strictness, fast){
+P.judge = function(strokes, id, strictness, fast, second){
   var g = G[id], cfg = P.STRICT[strictness || 'gentle'] || P.STRICT.gentle;
+  if(second) cfg = { tol:cfg.tol + 1, minCov:cfg.minCov, minPrec:Math.max(cfg.minPrec, 0.84) };   /* nearly all her ink on the letter: a scribble's is not */
   var res = { ok:false, id:id, errors:[], strokes:strokes.length, score:0 };
   var U = Array.isArray(strokes.U) ? strokes.U : prepUser(strokes, g);
   /* how big her ink is against the letter's body (accents left out): the
@@ -747,7 +749,7 @@ P.judge = function(strokes, id, strictness, fast){
   if(!U.length){ res.errors.push('empty'); return res; }
 
   var pr = prep(g, false, cfg.tol);
-  var f = fit(U, g, pr, cfg.tol);
+  var f = fit(U, g, pr, cfg.tol, second);
   res.cov = f.sc.cov.map(function(c){ return Math.round(c * 100) / 100; });
   res.prec = Math.round(f.sc.prec * 100) / 100;
   res.score = Math.round(f.sc.score * 100);
@@ -783,7 +785,7 @@ P.judge = function(strokes, id, strictness, fast){
      (Fischer 2021) — shown the model again, never counted against her.  */
   if(!pr.sym){
     var pm = prep(g, true, cfg.tol);
-    var fm = fit(U, g, pm, cfg.tol);
+    var fm = fit(U, g, pm, cfg.tol, second);
     if(fm.sc.minCov >= cfg.minCov && fm.sc.prec >= cfg.minPrec && fm.sc.score >= f.sc.score + 0.1){
       res.errors.push('mirror'); shapeOk = false; res.ok = false;
     }
@@ -820,7 +822,11 @@ function twins(a, b){
   return P.SAME.some(function(g){ return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
 }
 P.verify = function(strokes, id, strictness, candidates){
-  var r = P.judge(strokes, id, strictness);
+  var r = P.judge(strokes, id, strictness), second = false, first = r;
+  /* a second look before it is a miss (23 Dec): her T with a long bar and her
+     wide X were refused only because no fit was wide enough for them. It can
+     only add letters, never refuse one the first look took                 */
+  if(!r.ok && (r.errors.indexOf('shape') >= 0 || r.errors.indexOf('unfinished') >= 0)){ var again = P.judge(strokes, id, strictness, false, true); if(again.ok){ r = again; second = true; } }
   /* not finished: still asked whether it is another, finished letter —
      a P for an R, a C for a G — for the parent; she is asked to finish */
   if(!r.ok && r.errors.indexOf('unfinished') < 0) return r;
@@ -838,16 +844,25 @@ P.verify = function(strokes, id, strictness, candidates){
       var g = G[c], U = userFor(c), ub = bbox([].concat.apply([], U));
       var base = g.box.h >= 25 && ub.h >= 4 ? g.box.h / ub.h : g.box.w >= 25 && ub.w >= 4 ? g.box.w / ub.w : 1;
       var V = transform(U, ub, g.box, g.box.w < 12 ? base : base, base, 0, 0);
-      return { c:c, q:coverScore(prep(g, false, cfg.tol), V, cfg.tol).score };
+      var q = coverScore(prep(g, false, cfg.tol), V, cfg.tol).score;
+      /* taken only by the second look, her ink squeezed to fit: the others
+         are squeezed as much — a wide H asked as an A is an H            */
+      if(second && g.box.w >= 12 && ub.w >= 4) q = Math.max(q, coverScore(prep(g, false, cfg.tol), transform(U, ub, g.box, g.box.w / ub.w, base, 0, 0), cfg.tol).score);
+      return { c:c, q:q };
     })
     .sort(function(a, b){ return b.q - a.q; })
     .slice(0, P.RIVALS);
+  /* a letter taken only by the second look gives way to a better one sooner */
   ranked.forEach(function(x){
     var input = []; input.U = userFor(x.c);
-    var o = P.judge(input, x.c, strictness, true);
-    if(o.ok && o.score >= r.score + P.MARGIN && (!rival || o.score > rival.score)) rival = { id:x.c, score:o.score };
+    var o = P.judge(input, x.c, strictness, true, second);
+    if(o.ok && o.score >= r.score + (second ? 4 : P.MARGIN) && (!rival || o.score > rival.score)) rival = { id:x.c, score:o.score };
   });
-  if(rival){ r.ok = false; r.errors.push('other'); r.other = rival.id; }
+  if(rival){
+    r.ok = false; r.errors.push('other'); r.other = rival.id;
+    /* a wide R with a short leg is a P only because it is not finished: asked for the rest */
+    if(second && first.errors.indexOf('unfinished') >= 0){ r.errors.push('unfinished'); r.gap = first.gap; }
+  }
   return r;
 };
 
@@ -942,9 +957,11 @@ P.rebuild = function(log){
          m.free.push({ t:r.t, ok:r.ok ? 1 : 0 });
          if(m.free.length > 3) m.free.shift();
        }
+       /* missed from memory, or helped (👀, the dots): not known by heart now */
+       if((!r.ok && r.st === 'M') || (r.st === 'C' && r.h && !r.ag)) m.lastMem = 0;
        if(r.ok){
          m.fails = 0;
-         if(r.st === 'M' && !primed){ m.memDays[dayKey(r.t)] = 1; }
+         if(r.st === 'M' && !primed){ m.memDays[dayKey(r.t)] = 1; if(!r.h) m.lastMem = r.t; }
          m.lv = Math.max(m.lv, gain);
          if(Object.keys(m.memDays).length >= 2) m.lv = 5;
        } else if((r.st === 'C' || r.st === 'M') && !/mirror/.test(r.e || '')){

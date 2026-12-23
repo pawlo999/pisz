@@ -175,9 +175,175 @@ async function b15(b) {
   }
 }
 
+/* b16: the review of 23 Dec. PISZ_ONLY=b16 runs just these. */
+async function b16(b) {
+  console.log('\nb16: a new day, the top, the panel, another app');
+  const DOWN = [...Array(21)].map((_, i) => ({ x: 0, y: i * 5 }));
+  const one = (page, items) => page.evaluate(items => { const a = window.__pisz; a.startSession(); a.SES.items = items; a.runItem(0); }, items);
+  const isReady = page => until(page, () => { const s = window.__pisz.STEP; return s && s.ready; }, null, 20000, 'ready');
+  const C = g => ({ g, why: 't', steps: ['C'] });
+  const tomorrow = page => page.evaluate(() => { const n = Date.now.bind(Date); Date.now = () => n() + 86400000; });
+  const hide = (page, h) => page.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  const today = P.dayKey(Date.now()), night = { name: 'ADA', lang: 'pl', day: today, sessionsToday: 3, maxS: 3 };
+  for (const f of [
+    (async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); ok((await page.textContent('#esub')).includes('Do jutra'), 'after three sittings: "Do jutra!"');
+      await page.evaluate(() => document.getElementById('again').click()); await sleep(100);
+      ok((await state(page)).screen === 'end', 'the same evening the moon stays');
+      await tomorrow(page); await page.evaluate(() => document.getElementById('again').click()); await sleep(300);
+      ok((await state(page)).screen === 'path', 'THE NEXT DAY, the app never closed: the moon starts a sitting', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('E')]); await isReady(page); await draw(page, [DOWN]);
+      await hide(page, true); await sleep(300); await hide(page, false); await sleep(9000);
+      const n = await page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'E').length);
+      ok(n === 0 && (await state(page)).ready, 'back to one line of an E: it waits for her, no miss', String(n));
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('C')]); await isReady(page);
+      const c = templateStrokes(P, 'C')[0]; await draw(page, [c.slice(0, c.length >> 1)]);
+      await hide(page, true); await sleep(300); await hide(page, false); await sleep(9000);
+      const n = await page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'C').length);
+      ok(n === 0 && (await state(page)).ready, 'back to half of a C, its only line: no miss either', String(n));
+      await page.context().close();
+    }),
+    (async () => {
+      /* the pad made writable (watchdog) while the missed strokes still lie on it */
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await enter(page); await one(page, [C('L')]); await isReady(page);
+      await draw(page, [DOWN]); await draw(page, [DOWN.map(p => ({ x: p.x + 60, y: 100 - p.y }))]);
+      const misses = () => page.evaluate(() => window.__pisz.LOG.filter(r => r.g === 'L' && !r.ok).length);
+      await until(page, () => window.__pisz.LOG.some(r => r.g === 'L' && !r.ok), null, 20000, 'a miss');
+      await page.evaluate(() => { const st = window.__pisz.STEP; window.__was = st.reset; st.ready = true; st.resume(); });
+      const was = await page.evaluate(() => window.__was); await sleep(9000);
+      ok(was && await misses() === 1, 'the old strokes of a miss are not judged a second time', was + ' ' + await misses());
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); await hide(page, true); await tomorrow(page); await hide(page, false); await sleep(200);
+      ok((await state(page)).screen === 'home', 'woken the next day it opens on her home screen', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { ...night, sessionsToday: 2 } });
+      await tomorrow(page); await one(page, [C('|')]); await isReady(page); await draw(page, [DOWN]);
+      await until(page, () => window.__pisz.current() === 'end', null, 15000, 'end');
+      ok(await page.evaluate(() => window.__pisz.S.sessionsToday) === 1 && (await page.textContent('#again')) === '▶', "yesterday's sittings do not count today");
+      await page.context().close();
+    }),
+    async () => {
+      const { page } = await open(b, { seed: night });
+      await enter(page); await page.evaluate(() => document.getElementById('endbook').click()); await hide(page, true); await tomorrow(page); await hide(page, false); await sleep(200);
+      await page.evaluate(() => document.getElementById('bookback').click()); await sleep(100); await page.evaluate(() => document.getElementById('again').click()); await sleep(300);
+      ok((await state(page)).screen === 'path', 'asleep overnight in her book: back at the moon, a tap starts a sitting', (await state(page)).screen);
+      await page.context().close();
+    },
+    ...['-', '^', 'L'].map(g => async () => {
+      const { page, said } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await page.evaluate(() => { Math.random = () => 0.1; }); await one(page, [C(g), C('|')]); await isReady(page);
+      await draw(page, templateStrokes(P, g)); await sleep(1500);
+      const top = (await said()).some(x => /od samej góry/.test(x));
+      ok(top === (g === 'L'), g === 'L' ? '"od samej góry!" for L, begun at the top' : 'never "od samej góry!" for ' + g + ', which does not start there');
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('|'), C('-')]); await isReady(page); await draw(page, [DOWN]);
+      await until(page, () => Object.keys(window.__pisz.SES.done).length === 1, null, 12000, 'done');
+      await page.evaluate(() => window.__pisz.openParent()); await sleep(4500); await page.evaluate(() => document.getElementById('pback').click()); await sleep(1200);
+      ok((await state(page)).screen === 'path', 'the panel opened over a finished letter: closing it leads on', (await state(page)).screen);
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('L'), C('-')]); await isReady(page); await draw(page, templateStrokes(P, 'L'));
+      await page.evaluate(() => window.__pisz.openParent()); await sleep(900); await page.evaluate(() => document.getElementById('pback').click()); await sleep(1500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st && r.ok).length) === 1, 'the panel opened just after she drew: her letter is judged when it closes');
+      await page.context().close();
+    }),
+    (async () => {
+      const { page } = await open(b, { seed: { name: 'ADA', lang: 'pl' } });
+      await one(page, [C('E'), C('-')]); await isReady(page); await draw(page, [DOWN]); await sleep(800); await hide(page, true); await sleep(7500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st).length) === 0, 'half a letter and the app in the background: no miss');
+      await hide(page, false); await draw(page, templateStrokes(P, 'E').slice(1)); await sleep(1500);
+      ok(await page.evaluate(() => window.__pisz.LOG.filter(r => r.st && r.ok).length) === 1, 'back again she finishes it, and it counts');
+      await page.context().close();
+    }),
+  ]) await f();
+}
+
+async function recallPath(b) {
+  console.log('\na letter from memory is not shown on the path');
+  const log = seedLog([...SHAPES2, ['/', 2], ['\\', 2], ['A', 3], ['D', 3], ['T', 4], ['K', 1]], 4).concat(nameDays('NADIA', 2));
+  const { page } = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log });
+  await page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); }; });
+  await page.evaluate(() => { const a = window.__pisz; a.startSession(); a.SES.items = [{ g: 'T', why: 't', steps: ['M'] }, { g: 'K', why: 't', steps: ['T', 'C'] }, { g: 'NADIA', why: 'name', steps: ['N'], name: true }]; a.runItem(0); });
+  await until(page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+  await page.evaluate(() => document.getElementById('wback').click());
+  await until(page, () => { const c = document.querySelectorAll('.bub canvas')[2]; return c && c.width !== 300 && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); }, null, 8000, 'bubbles drawn');
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' '));
+  ok(await look() === '🎂 letter letter', 'T from memory: its bubble is 🎂; K over the dots: the letter', await look());
+  const inked = await page.evaluate(() => [...document.querySelectorAll('.bub canvas')].map(c => { if (c.style.display === 'none' || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; }));
+  ok(inked[0] === 0 && inked[1] > 50 && inked[2] > 50, 'the others are drawn', JSON.stringify(inked));
+  const names = await page.evaluate(() => window.__drawn.filter(t => /_|NAD/.test(t)));
+  ok(names.length && names[names.length - 1] === '_ _ _ _ _', 'a five-letter name she writes alone: five lines, no letters', JSON.stringify(names));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  /* first tries, and after a month away: shown */
+  for (const [what, lv, days] of [['never right from memory yet', 3, 4], ['not written for 30 days', 4, 30]]) {
+    const o = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log: seedLog([...SHAPES2, ['T', lv]], days).concat(nameDays('NADIA', 2).map(r => ({ ...r, t: r.t - days * DAY }))) });
+    await o.page.evaluate(() => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); };
+      const a = window.__pisz; a.startSession(); a.SES.items = [{ g: 'T', why: 't', steps: ['M'] }, { g: 'NADIA', why: 'name', steps: ['N'], name: true }]; a.runItem(0); });
+    await until(o.page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+    await o.page.evaluate(() => { window.__drawn = []; });
+    await o.page.evaluate(() => document.getElementById('wback').click());
+    await until(o.page, () => window.__drawn.some(t => /_|NAD/.test(t)), null, 8000, 'name drawn');
+    const r = await o.page.evaluate(() => [document.querySelectorAll('.bub .pic').length, window.__drawn.filter(t => /_|NAD/.test(t)).pop()]);
+    ok(r[0] === 0 && (days < 21 || r[1] === 'NADIA'), 'T ' + what + ': the letter is shown first', JSON.stringify(r));
+    await o.page.context().close();
+  }
+  {
+    const at = (g, st, ok, d) => ({ t: Date.now() - d * DAY, l: 'pl', g, st, ok });
+    const path = async (log, items) => {
+      const o = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log });
+      const r = await o.page.evaluate(async items => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); };
+        const a = window.__pisz; a.startSession(); a.SES.items.splice(0, 99, ...items); window.__drawn = []; a.paintPath(); await new Promise(r => setTimeout(r, 1200));
+        return [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' ') + ' ' + (window.__drawn.filter(t => /_|NAD|UCJ/.test(t)).pop() || ''); }, items);
+      await o.page.context().close(); return r.trim();
+    };
+    const M = g => ({ g, why: 't', steps: ['M'] }), N = { g: 'NADIA', why: 'name', steps: ['N'], name: true };
+    const know = (...gs) => seedLog([...SHAPES2, ...gs.map(g => [g, 4])], 4);
+    let r = await path(know('N', 'A', 'D').concat(nameDays('NADIA', 1)), [M('A'), { g: 'Ą', why: 't', steps: ['T'] }, N]);
+    ok(!/letter/.test(r.split(' ').slice(0, 2).join(' ')) && r.endsWith('_ _ _ _ _'), 'A hidden: neither Ą nor her name beside it shows an A', r);
+    r = await path(know('Y', 'C', 'Ć'), [M('Y'), M('Ć')]); ok(r === '🦋 letter', 'Y and Ć are both 🦋: never two bubbles alike', r);
+    r = await path(know('Y', 'C', 'Ć'), [M('Y'), M('C'), M('Ć')]); ok(new Set(r.split(' ')).size === 3 && !/letter/.test(r), 'Y, C and Ć together: three different bubbles, no C to see', r);
+    r = await path(know('A', 'E'), [M('A'), M('E'), { g: 'Æ', why: 't', steps: ['T'] }]); ok(!/letter/.test(r), 'Æ does not show the A and E hidden beside it', r);
+    r = await path(know('L'), [M('L'), { ...N, g: 'ŁUCJA' }], 'ŁUCJA'); ok(r.endsWith('_ _ _ _ _'), 'nor does the Ł of a name show the L', r);
+    r = await path(know('T').concat([{ ...at('T', 'C', 0, 1), h: 1 }]), [M('T')]); ok(r === 'letter', 'T missed after 👀: shown first again', r);
+    r = await path(nameDays('NADIA', 3).concat([at('D', 'N', 0, .5), { ...at('D', 'N', 1, .4), h: 1 }]), [N]); ok(r.endsWith('NADIA'), 'a letter of her name missed yesterday, then done over the dots: the name is shown', r);
+    const again = g => [{ ...at(g, 'C', 0, .5), ag: 1 }, { ...at(g, 'C', 1, .4), h: 1, ag: 1 }];
+    r = await path(know('T').concat(again('T')), [M('T')]); ok(r === '🎂', 'T once more for prettiness, missed and helped: still hers by heart', r);
+    r = await path(nameDays('NADIA', 3).concat(again('D').map(x => ({ ...x, st: 'N' }))), [N]); ok(r.endsWith('_ _ _ _ _'), 'nor does her name once more bring the whole name back', r);
+    r = await path(know('T').concat([at('T', 'M', 0, 1)]), [M('T')]); ok(r === 'letter', 'T missed from memory yesterday: shown first again', r);
+    const old = nameDays('NADIA', 2).map(x => ({ ...x, t: x.t - 35 * DAY }));
+    r = await path(old.concat([at('N', 'N', 1, 0)]), [N]); ok(r.endsWith('NADIA'), 'one letter of her name after a month does not hide the rest', r);
+  }
+  await page.evaluate(() => window.__pisz.runItem(0)); await until(page, () => window.__pisz.STEP && window.__pisz.STEP.ready, null, 20000, 'ready');
+  await draw(page, templateStrokes(P, 'T')); await until(page, () => window.__pisz.current() === 'path', null, 20000, 'path');
+  ok(await look() === 'letter letter letter', 'written: her own T takes its place', await look());
+  await page.context().close();
+}
+
 async function suite(engine) {
   console.log(`\n=== ${engine} ===`);
   const b = await launch(engine);
+  if (process.env.PISZ_ONLY === 'recall') { await recallPath(b); await b.close(); return; }
+  if (process.env.PISZ_ONLY === 'b16') { await b16(b); await b.close(); return; }
   if (process.env.PISZ_ONLY === 'b15') { await b15(b); await b.close(); return; }
 
   /* ---------------------------------------------------------------- */
@@ -1465,6 +1631,8 @@ async function suite(engine) {
     await page.context().close();
   }
 
+  await b16(b);
+  await recallPath(b);
   await b15(b);
 
   await b.close();

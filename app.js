@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 
-var BUILD = 15;
+var BUILD = 16;
 /* The sync service. The URL is public; the key the parent pastes in is the
    only credential, because there is no login for a four-year-old.        */
 var SYNC_URL = 'https://pisz-sync.pawlo999.workers.dev';
@@ -145,6 +145,13 @@ var LOG = [], M = {};
 var LOG_BUDGET = 2500000;   /* bytes; above this the oldest drawings are dropped locally (the cloud keeps them) */
 
 function today(){ return P.dayKey(Date.now()); }
+/* a new day while the app stayed open: it used to count only at start-up, so
+   yesterday's "Do jutra!" was still there in the morning                  */
+function rollDay(){
+  if(S.day === today()) return false;
+  S.day = today(); S.sessionsToday = 0; save();
+  return true;
+}
 function load(){
   try{
     var o = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -905,6 +912,7 @@ function rivals(id){
 }
 
 function startSession(){
+  rollDay();
   var items = P.session(M, { lang:S.lang, name:S.name, size:S.size, digits:S.digits });
   SES = { items:items, done:{}, samples:[], started:Date.now(), id:Date.now() };
   paintPath();
@@ -915,9 +923,33 @@ function paintPath(){
   $('ptitle').textContent = tx().path;
   var host = $('bubbles'); host.textContent = '';
   var nextI = SES.items.findIndex(function(it, i){ return !SES.done[i]; });
+  /* From memory, once she knows the letter: the bubble shows its picture
+     (🐱), not the letter. Not at once (Fritz 2007, Kaldi 2025: small
+     children gain from recall that works, short gaps before long): until it
+     was right from memory, after a miss, and after three weeks, the letter
+     is shown first. Her drawing takes the picture's place once it is done */
+  var hid = {}, used = {};
+  SES.items.forEach(function(it, i){
+    if(SES.done[i] || it.name || it.steps[0] !== 'M' || G[it.g].kind !== 'letter' || !knows(it.g)) return;
+    var p = wordOf(it.g)[1];
+    if(p && !used[p]){ used[p] = 1; hid[it.g] = p; }      /* Y and Ć are both 🦋: one of them */
+  });
+  /* what would give a hidden letter away: itself, an Ą or Æ for the A */
+  function tells(c){ return !!hid[c] || !!(G[c] && (G[c].needs || []).some(function(n){ return hid[n]; })); }
+  var pics = {};
+  SES.items.forEach(function(it, i){
+    if(SES.done[i] || it.name || !tells(it.g)) return;
+    var p = hid[it.g] || wordOf(it.g)[1];
+    if(!hid[it.g]){ if(!p || used[p]) p = '_'; else used[p] = 1; }
+    pics[it.g] = p;
+  });
   SES.items.forEach(function(it, i){
     var b = el('button', 'bub' + (SES.done[i] ? ' done' : i === nextI ? ' next' : ' later'));
     var c = el('canvas'); b.appendChild(c); host.appendChild(b);
+    var recall = !SES.done[i] && !it.name && pics[it.g];
+    if(recall){ c.style.display = 'none'; b.appendChild(el('span', 'pic', recall)); }
+    /* her name likewise, or while one of its letters is hidden: a line for each */
+    var blank = it.name && !SES.done[i] && ((nameFresh(it.g) && P.nameAlone(LOG, it.g)) || it.g.split('').some(tells));
     b.addEventListener('click', function(){
       unlock();
       if(SES.done[i]){ runAgain(i); return; }
@@ -925,18 +957,30 @@ function paintPath(){
     });
     requestAnimationFrame(function(){
       var smp = SES.done[i] && SES.done[i].s;
-      if(it.name) drawNameThumb(c, it.g, SES.done[i] && SES.done[i].parts);
+      if(recall) return;
+      if(it.name) drawNameThumb(c, it.g, SES.done[i] && SES.done[i].parts, blank);
       else thumb(c, it.g, smp || null, { color: smp ? INK : 'rgba(80,60,120,.6)' });
     });
   });
 }
-function drawNameThumb(c, name, parts){
+var RUSTY = 21 * 86400000;
+function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - (m.lastMem || 0) < RUSTY; }
+function nameFresh(name){
+  return name.split('').every(function(c){
+    if(!G[c]) return true;
+    var last = null;            /* her latest try at it; a prettier once-more, missed or helped, left out */
+    LOG.forEach(function(r){ if(r && r.st === 'N' && r.g === c && !(r.ag && (!r.ok || r.h)) && (!last || r.t >= last.t)) last = r; });
+    return !!last && !!last.ok && !last.h && Date.now() - last.t < RUSTY;
+  });
+}
+function drawNameThumb(c, name, parts, blank){
   var dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
   c.width = r.width * dpr; c.height = r.height * dpr;
   var x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
   x.fillStyle = parts ? INK : 'rgba(80,60,120,.6)';
   /* the whole name, as large as fits (10 Oct: five letters were cut off) */
   var text = name.length > 8 ? name.slice(0, 8) + '…' : name, px = Math.round(r.height * 0.34);
+  if(blank) text = text.replace(/[^…]/g, '_ ').trim();     /* a line for each letter, no letters */
   x.font = '800 ' + px + 'px ui-rounded,system-ui,sans-serif';
   var w = x.measureText(text).width;
   if(w > r.width * 0.9){ px = Math.floor(px * r.width * 0.9 / w); x.font = '800 ' + px + 'px ui-rounded,system-ui,sans-serif'; }
@@ -1084,8 +1128,11 @@ function itemDone(){
   }
   confetti();
   var cur = RUN;
-  whenQuiet(function(){
-    if(RUN !== cur || current() !== 'write') return;
+  whenQuiet(function go(){
+    if(RUN !== cur) return;
+    /* the parent panel is open over it: go on when it closes, or she comes
+       back to a finished letter and a pad that takes no ink               */
+    if(current() !== 'write'){ setTimeout(go, 400); return; }
     STEP = null; RUN = null;
     if(Object.keys(SES.done).length >= SES.items.length) endSession();
     else { paintPath(); show('path'); }
@@ -1227,6 +1274,7 @@ function traceStep(id, st){
     me.undos++;
     paintGuide(); paintInk(); poke();
   };
+  me.resume = function(){ if(me.ready) poke(); };
   poke();
   return me;
 }
@@ -1288,11 +1336,15 @@ function freeStep(id, st, opt){
     /* wait a moment: E is four strokes, and she is between two of them */
     me.judgeT = setTimeout(check, 650);
   };
-  function check(){
+  /* back: the panel closed, or the app came back. Right as it lies, it
+     counts; anything else waits for her next line, however long — half an
+     S cannot be told from a wrong one, so no clock and no miss           */
+  function check(back){
     if(STEP !== me || !me.strokes.length) return;
     var r = P.verify(me.strokes, id, S.strict, rivals(id));
     me.last = r;
     if(r.ok){ success(r); return; }
+    if(back === true){ say(tx().turn); return; }
     var expect = g.strokes.length;
     /* too small to see: asked for a bigger one before anything else is said */
     if(askBigger(r)) return;
@@ -1337,7 +1389,8 @@ function freeStep(id, st, opt){
     }
     tone([660, 880]);
     if(!wrongStart && !wrongWay && !wrongOrder){
-      say(Math.random() < 0.6 ? pick([tx().fromTop, tx().rightWay]) + ' ' + pick(tx().praise) : pick(tx().praise));
+      /* "from the very top" only where the line starts there: not ─, ⛰, 〰 */
+      say(Math.random() < 0.6 ? pick(g.strokes[0].pts[0].y <= 30 ? [tx().fromTop, tx().rightWay] : [tx().rightWay]) + ' ' + pick(tx().praise) : pick(tx().praise));
       nextStep();
       return;
     }
@@ -1429,6 +1482,8 @@ function freeStep(id, st, opt){
       });
     }, 600);
   }
+  /* back from the parent panel or another app: look at what she drew */
+  me.resume = function(){ if(me.ready && !me.reset && !me.cur && me.strokes.length){ clearTimeout(me.judgeT); me.judgeT = setTimeout(function(){ check(true); }, 650); } };
   me.clearInk = function(){ me.strokes = []; me.askedRest = false; clearTimeout(me.judgeT); clearTimeout(me.idleT); paintInk(); };
   /* ↩️: her last line goes; what is left is looked at again */
   me.undo = function(){
@@ -1684,6 +1739,7 @@ $('wback').addEventListener('click', function(){
 
 /* ============ end of a session ===================================== */
 function endSession(){
+  rollDay();
   if(!S.practice){
     S.sessionsToday++; S.sessionsAll++; save();
     LOG.push({ t:Date.now(), l:S.lang, k:'S', x:String(SES.items.length), ms:Date.now() - SES.started });
@@ -1716,7 +1772,10 @@ function endSession(){
 }
 $('again').addEventListener('click', function(){
   unlock();
-  if($('again').dataset.night){ say(tx().night, null, true); return; }
+  /* the moon was put there by an earlier day's last sitting: ask the count,
+     not the button — she may have been in her book when the day changed   */
+  rollDay();
+  if($('again').dataset.night && S.sessionsToday >= S.maxS && !S.practice){ say(tx().night, null, true); return; }
   startSession();
 });
 $('endbook').addEventListener('click', function(){ unlock(); openBook('end'); });
@@ -1801,8 +1860,15 @@ function requestWake(){
 }
 function releaseWake(){ try{ if(WAKE) WAKE.release(); }catch(e){} WAKE = null; }
 document.addEventListener('visibilitychange', function(){
-  if(document.hidden){ humStop(); hush(); IN.id = null; CAND = {}; }
-  else if(current() === 'write') requestWake();
+  if(document.hidden){
+    humStop(); hush(); endStuckLine(); CAND = {};
+    /* nothing is judged while she is away: half a letter was a miss */
+    if(STEP){ clearTimeout(STEP.idleT); clearTimeout(STEP.judgeT); }
+    return;
+  }
+  var on = current();
+  if(on === 'write'){ requestWake(); if(STEP && STEP.resume) STEP.resume(); }
+  if(rollDay() && (on === 'end' || on === 'path')) show('home');
 });
 window.addEventListener('resize', function(){ if(current() === 'write' && STEP && STEP.relayout){ lastRect = ''; setTimeout(layoutIfMoved, 60); } });
 
@@ -1873,7 +1939,7 @@ $('welcome').addEventListener('click', function(){ clearTimeout(wTimer); show('l
 Array.prototype.forEach.call(document.querySelectorAll('.flag'), function(f){
   f.addEventListener('click', function(){
     unlock();
-    S.lang = f.getAttribute('data-lang'); save();
+    S.lang = f.getAttribute('data-lang'); save(); rollDay();
     if(S.sessionsToday >= S.maxS && !S.practice){
       SES = { items:[], done:{}, samples:[], started:Date.now() };
       $('guest').textContent = '🌙'; $('etitle').textContent = nm(tx().end); $('esub').textContent = tx().night;
@@ -2046,7 +2112,7 @@ $('syncsave').addEventListener('click', function(){
 });
 $('syncnow').addEventListener('click', function(){ cloudSync(); paintSync(); });
 $('pback').addEventListener('click', function(){
-  if(panelFrom === 'write' && RUN){ show('write'); if(STEP && STEP.relayout){ lastRect = ''; STEP.relayout(); } return; }
+  if(panelFrom === 'write' && RUN){ show('write'); if(STEP && STEP.relayout){ lastRect = ''; STEP.relayout(); } if(STEP && STEP.resume) STEP.resume(); return; }
   show(panelFrom === 'parent' || panelFrom === 'stats' ? 'home' : panelFrom);
 });
 $('rename').addEventListener('click', function(){ $('nameinput').value = S.name; show('setup'); });
@@ -2111,7 +2177,7 @@ if(/[?&]dev=probe\b/.test(location.search)){
   window.__pisz = { S:S, get LOG(){ return LOG; }, get M(){ return M; }, get STEP(){ return STEP; },
                     get RUN(){ return RUN; }, get SES(){ return SES; }, L:L, P:P, current:current,
                     toClient:function(x, y){ return { x:L.left + X(x), y:L.top + Y(y) }; },
-                    startSession:startSession, runItem:runItem, layout:layout, IN:IN, save:save,
+                    startSession:startSession, paintPath:paintPath, runItem:runItem, layout:layout, IN:IN, save:save,
                     letterPhrase:letterPhrase, plainPhrase:plainPhrase, prompt:prompt, say:say, hush:hush,
                     voiceBusy:voiceBusy, whenQuiet:whenQuiet, sounds:sounds, openParent:openParent,
                     openBook:openBook, get DEMO_ON(){ return DEMO_ON; } };

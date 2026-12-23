@@ -391,6 +391,25 @@ section('b15: from memory straight after seeing it is a copy');
   ok(P.rebuild(four).L.lv === 3, 'two primed misses from memory: back to copying (3), not to the dots', P.rebuild(four).L.lv);
 }
 
+section('b16: a second look before a miss');
+{
+  const line = (...p) => { const o = []; for (let i = 0; i + 3 < p.length; i += 2) for (let k = 0; k < 20; k++) o.push({ x: p[i] + (p[i + 2] - p[i]) * k / 20, y: p[i + 1] + (p[i + 3] - p[i + 1]) * k / 20 }); o.push({ x: p[p.length - 2], y: p[p.length - 1] }); return o; };
+  const rivals = P.SHAPES.concat(P.LETTERS.pl);
+  const wideT = [line(0, 0, 160, 3), line(64, 0, 64, 60)];
+  let r = P.verify(wideT, 'T', 'gentle', rivals); ok(r.ok, 'a T with a very long bar is a T', r.errors.join());
+  const wideX = [line(0, 0, 160, 60), line(160, 0, 0, 60)];
+  r = P.verify(wideX, 'x', 'gentle', rivals); ok(r.ok, 'a very wide X is an X', r.errors.join());
+  const wideOf = (id, k) => P.G[id].strokes.map(s => s.pts.map(p => ({ x: p.x * k, y: p.y })));
+  for (const [drawn, asked, k] of [['H', 'A', 1.7], ['H', 'R', 1.7], ['K', 'Y', 1.9], ['Ł', 'L', 1.9]]) {
+    r = P.verify(wideOf(drawn, k), asked, 'gentle', rivals); ok(!r.ok, `a wide ${drawn} is no ${asked}`, r.score + ' ' + r.errors.join());
+  }
+  { const R0 = wideOf('R', 1.85), leg = R0[R0.length - 1]; R0[R0.length - 1] = leg.slice(0, Math.ceil(leg.length * 0.8));
+    r = P.verify(R0, 'R', 'gentle', rivals); ok(r.ok || r.errors.includes('unfinished'), 'a wide R with a short leg: asked for the rest, not only called a P', r.errors.join()); }
+  const V = [line(0, 0, 38, 100), line(76, 0, 38, 100)];
+  r = P.verify(V, 'Y', 'gentle', rivals); ok(!r.ok, 'a V for a Y is still not finished', r.errors.join());
+  r = P.verify([line(0, 0, 0, 100)], 'L', 'gentle', rivals); ok(!r.ok, 'one line is still no L', r.errors.join());
+}
+
 section('b15: a letter rests after three misses alone');
 {
   const miss = (g, dt, st = 'M', extra = {}) => ({ t: T0 + dt, g, st, ok: 0, e: 'shape', ...extra });

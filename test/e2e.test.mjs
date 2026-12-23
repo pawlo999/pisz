@@ -313,7 +313,7 @@ async function recallPath(b) {
       const o = await open(b, { seed: { name: 'NADIA', lang: 'pl' }, log });
       const r = await o.page.evaluate(async items => { window.__drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__drawn.push(t); return f.call(this, t, ...a); };
         const a = window.__pisz; a.startSession(); a.SES.items.splice(0, 99, ...items); window.__drawn = []; a.paintPath(); await new Promise(r => setTimeout(r, 1200));
-        return [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' ') + ' ' + (window.__drawn.filter(t => /_|NAD/.test(t)).pop() || ''); }, items);
+        return [...document.querySelectorAll('.bub')].map(x => (x.querySelector('.pic') || {}).textContent || 'letter').join(' ') + ' ' + (window.__drawn.filter(t => /_|NAD|UCJ/.test(t)).pop() || ''); }, items);
       await o.page.context().close(); return r.trim();
     };
     const M = g => ({ g, why: 't', steps: ['M'] }), N = { g: 'NADIA', why: 'name', steps: ['N'], name: true };
@@ -321,6 +321,11 @@ async function recallPath(b) {
     let r = await path(know('N', 'A', 'D').concat(nameDays('NADIA', 1)), [M('A'), { g: 'Ą', why: 't', steps: ['T'] }, N]);
     ok(!/letter/.test(r.split(' ').slice(0, 2).join(' ')) && r.endsWith('_ _ _ _ _'), 'A hidden: neither Ą nor her name beside it shows an A', r);
     r = await path(know('Y', 'C', 'Ć'), [M('Y'), M('Ć')]); ok(r === '🦋 letter', 'Y and Ć are both 🦋: never two bubbles alike', r);
+    r = await path(know('Y', 'C', 'Ć'), [M('Y'), M('C'), M('Ć')]); ok(new Set(r.split(' ')).size === 3 && !/letter/.test(r), 'Y, C and Ć together: three different bubbles, no C to see', r);
+    r = await path(know('A', 'E'), [M('A'), M('E'), { g: 'Æ', why: 't', steps: ['T'] }]); ok(!/letter/.test(r), 'Æ does not show the A and E hidden beside it', r);
+    r = await path(know('L'), [M('L'), { ...N, g: 'ŁUCJA' }], 'ŁUCJA'); ok(r.endsWith('_ _ _ _ _'), 'nor does the Ł of a name show the L', r);
+    r = await path(know('T').concat([{ ...at('T', 'C', 0, 1), h: 1 }]), [M('T')]); ok(r === 'letter', 'T missed after 👀: shown first again', r);
+    r = await path(nameDays('NADIA', 3).concat([at('D', 'N', 0, .5), { ...at('D', 'N', 1, .4), h: 1 }]), [N]); ok(r.endsWith('NADIA'), 'a letter of her name missed yesterday, then done over the dots: the name is shown', r);
     r = await path(know('T').concat([at('T', 'M', 0, 1)]), [M('T')]); ok(r === 'letter', 'T missed from memory yesterday: shown first again', r);
     const old = nameDays('NADIA', 2).map(x => ({ ...x, t: x.t - 35 * DAY }));
     r = await path(old.concat([at('N', 'N', 1, 0)]), [N]); ok(r.endsWith('NADIA'), 'one letter of her name after a month does not hide the rest', r);

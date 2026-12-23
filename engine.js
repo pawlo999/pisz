@@ -957,7 +957,8 @@ P.rebuild = function(log){
          m.free.push({ t:r.t, ok:r.ok ? 1 : 0 });
          if(m.free.length > 3) m.free.shift();
        }
-       if(!r.ok && r.st === 'M') m.lastMem = 0;
+       /* missed from memory, or helped (👀, the dots): not known by heart now */
+       if((!r.ok && r.st === 'M') || (r.st === 'C' && r.h)) m.lastMem = 0;
        if(r.ok){
          m.fails = 0;
          if(r.st === 'M' && !primed){ m.memDays[dayKey(r.t)] = 1; if(!r.h) m.lastMem = r.t; }

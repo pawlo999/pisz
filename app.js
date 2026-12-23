@@ -934,14 +934,22 @@ function paintPath(){
     var p = wordOf(it.g)[1];
     if(p && !used[p]){ used[p] = 1; hid[it.g] = p; }      /* Y and Ć are both 🦋: one of them */
   });
+  /* what would give a hidden letter away: itself, an Ą or Æ for the A */
+  function tells(c){ return !!hid[c] || !!(G[c] && (G[c].needs || []).some(function(n){ return hid[n]; })); }
+  var pics = {};
+  SES.items.forEach(function(it, i){
+    if(SES.done[i] || it.name || !tells(it.g)) return;
+    var p = hid[it.g] || wordOf(it.g)[1];
+    if(!hid[it.g]){ if(!p || used[p]) p = '_'; else used[p] = 1; }
+    pics[it.g] = p;
+  });
   SES.items.forEach(function(it, i){
     var b = el('button', 'bub' + (SES.done[i] ? ' done' : i === nextI ? ' next' : ' later'));
     var c = el('canvas'); b.appendChild(c); host.appendChild(b);
-    /* an Ą would show the A that is hidden beside it: its picture too */
-    var recall = !SES.done[i] && !it.name && (hid[it.g] || (hid[G[it.g].base] && wordOf(it.g)[1]));
+    var recall = !SES.done[i] && !it.name && pics[it.g];
     if(recall){ c.style.display = 'none'; b.appendChild(el('span', 'pic', recall)); }
     /* her name likewise, or while one of its letters is hidden: a line for each */
-    var blank = it.name && !SES.done[i] && ((nameFresh(it.g) && P.nameAlone(LOG, it.g)) || it.g.split('').some(function(c){ return hid[c]; }));
+    var blank = it.name && !SES.done[i] && ((nameFresh(it.g) && P.nameAlone(LOG, it.g)) || it.g.split('').some(tells));
     b.addEventListener('click', function(){
       unlock();
       if(SES.done[i]){ runAgain(i); return; }
@@ -959,7 +967,10 @@ var RUSTY = 21 * 86400000;
 function knows(g){ var m = M[g]; return !!m && m.lv >= 4 && Date.now() - (m.lastMem || 0) < RUSTY; }
 function nameFresh(name){
   return name.split('').every(function(c){
-    return !G[c] || LOG.some(function(r){ return r && r.st === 'N' && r.ok && r.g === c && Date.now() - r.t < RUSTY; });
+    if(!G[c]) return true;
+    var last = null;            /* her latest try at it, a prettier once-more that failed left out */
+    LOG.forEach(function(r){ if(r && r.st === 'N' && r.g === c && !(r.ag && !r.ok) && (!last || r.t >= last.t)) last = r; });
+    return !!last && !!last.ok && !last.h && Date.now() - last.t < RUSTY;
   });
 }
 function drawNameThumb(c, name, parts, blank){
